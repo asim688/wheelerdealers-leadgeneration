@@ -4,8 +4,8 @@ import { useEffect } from "react";
 
 /**
  * Sign In / Sign Up chooser on the main page (white card, two columns):
- * MOTORISTS and EXPERTS (Inspection Partner, Pro Dealer — coming soon).
- * Inspection Partner sign-in is one page (/manage-inspections) that routes
+ * MOTORISTS and EXPERTS (Become a Partner, Pro Dealer — coming soon).
+ * Partner sign-in is one page (/manage-inspections) that routes
  * companies, inspectors and account managers to their own portal.
  */
 
@@ -28,7 +28,7 @@ const SIGN_UP = {
     icon: "motorist",
   } as Option,
   experts: [
-    { title: "Inspection Partner", body: "Inspection companies and towing & roadside (Care) partners — accept live jobs and grow your business.", href: "/company?register=1", icon: "partner" },
+    { title: "Become a Partner", body: "Inspection companies and towing & roadside (Care) partners — accept live jobs and grow your business.", href: "/company?register=1", icon: "partner" },
     { title: "Pro Dealer", body: "Access live auctions and increase your inventory with transparent vehicle reports you can trust.", comingSoon: true, icon: "dealer" },
   ] as Option[],
 };
@@ -41,7 +41,7 @@ const SIGN_IN = {
     icon: "motorist",
   } as Option,
   experts: [
-    { title: "Inspection Partner", body: "Manage inspections or Care jobs: live jobs, bids, inspectors, reviews and payouts.", href: "/manage-inspections", icon: "partner" },
+    { title: "Become a Partner", body: "Manage inspections or Care jobs: live jobs, bids, inspectors, reviews and payouts.", href: "/manage-inspections", icon: "partner" },
     { title: "Pro Dealer", body: "Access live auctions and increase your inventory.", comingSoon: true, icon: "dealer" },
   ] as Option[],
 };
