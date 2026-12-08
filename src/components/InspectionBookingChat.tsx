@@ -8,6 +8,7 @@ import CustomerOtpModal from "./CustomerOtpModal";
 import CustomerEmailVerifyModal from "./CustomerEmailVerifyModal";
 import BookingModeSwitch from "./BookingModeSwitch";
 import { useInspectionFee } from "./useInspectionFee";
+import { PricingModeChoice } from "./InspectionBookingWizard";
 import type { ChatMessage, InspectionBookingResult, SelectedLocation } from "@/lib/types";
 
 /**
@@ -77,6 +78,7 @@ export default function InspectionBookingChat({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<InspectionBookingResult | null>(null);
+  const [pricingMode, setPricingMode] = useState<"fixed" | "quotes">("fixed");
   /** Customer OTP login modal (shown when the booking API requires login). */
   const [showOtp, setShowOtp] = useState(false);
   const [verifyEmail, setVerifyEmail] = useState<string | null>(null);
@@ -301,11 +303,16 @@ export default function InspectionBookingChat({
           lng: sharedLocation?.lng,
           date: booking.date || undefined,
           slot: booking.slot || undefined,
+          pricingMode,
         }),
       });
       const data = await res.json();
       if (res.ok && data.ok) {
         const bookingResult = data as InspectionBookingResult;
+        if (bookingResult.quotesUrl) {
+          window.location.href = bookingResult.quotesUrl;
+          return;
+        }
         if (bookingResult.payUrl) {
           // Online payment enabled — hand off to the hosted checkout page.
           window.location.href = bookingResult.payUrl;
@@ -355,6 +362,8 @@ export default function InspectionBookingChat({
           submitting={submitting}
           error={error}
           onConfirm={confirmBooking}
+          mode={pricingMode}
+          onMode={setPricingMode}
         />
       )}
 
@@ -604,12 +613,16 @@ function LockedSummary({
   submitting,
   error,
   onConfirm,
+  mode,
+  onMode,
 }: {
   booking: BookingDetails;
   fee: string;
   submitting: boolean;
   error: string;
   onConfirm: () => void;
+  mode: "fixed" | "quotes";
+  onMode: (m: "fixed" | "quotes") => void;
 }) {
   const car = [booking.year || "", booking.make, booking.model].filter(Boolean).join(" ") || "—";
   const place = [booking.address, booking.city, booking.emirate].filter(Boolean).join(", ") || "—";
@@ -639,8 +652,12 @@ function LockedSummary({
         <Row label="Location" value={place} />
         <Row label="Date & Time" value={when} />
         {booking.notes && <Row label="Notes" value={booking.notes} />}
-        <Row label="Inspection fee" value={fee} />
+        <Row label="Inspection fee" value={mode === "quotes" ? "From partner quotes" : fee} />
       </dl>
+
+      <div className="mt-4">
+        <PricingModeChoice fee={fee} mode={mode} onMode={onMode} />
+      </div>
 
       {error && (
         <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
@@ -652,10 +669,12 @@ function LockedSummary({
         disabled={submitting}
         className="mt-4 w-full rounded-md bg-red-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {submitting ? "Locking your booking…" : "Confirm & Lock Booking"}
+        {submitting ? "Locking your booking…" : mode === "quotes" ? "Request Quotes" : "Confirm & Lock Booking"}
       </button>
       <p className="mt-2 text-center text-[11px] text-neutral-500">
-        🔒 Next you&apos;ll choose how to pay: card, or split into 2, 3 or 4 payments with Tamara.
+        {mode === "quotes"
+          ? "Inspection companies reply with price, arrival time and checks — you pay only when you accept one."
+          : <>🔒 Next you&apos;ll choose how to pay: card, or split into 2, 3 or 4 payments with Tamara.</>}
       </p>
     </div>
   );

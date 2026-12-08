@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import BrandLogo from "./BrandLogo";
 import VerifyField from "./VerifyField";
+import CompanyQuotesPanel from "./CompanyQuotesPanel";
 import { SERVICE_TYPES, serviceTypeById, type ServiceTypeId } from "@/lib/serviceType";
 import { normaliseEmail, normaliseIban, normaliseUaeMobile, verificationKey } from "@/lib/contactValidation";
 
@@ -74,7 +75,7 @@ interface CompanyInspector {
 }
 
 type View = "loading" | "login" | "register" | "dashboard";
-type Tab = "all" | "available" | "open" | "today" | "completed" | "inspectors" | "payments";
+type Tab = "all" | "available" | "quotes" | "open" | "today" | "completed" | "inspectors" | "payments";
 
 const STATUS_STYLES: Record<string, string> = {
   payment_pending: "bg-neutral-100 text-neutral-500",
@@ -113,16 +114,22 @@ export default function CompanyPortal() {
   const [loading, setLoading] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [quoteCount, setQuoteCount] = useState(0);
 
   const loadAll = useCallback(async (t: Tab) => {
     setLoading(true);
     try {
       const jobFilter = t === "open" || t === "today" || t === "completed" ? t : "all";
-      const [jobsRes, poolRes, inspRes] = await Promise.all([
+      const [jobsRes, poolRes, inspRes, quotesRes] = await Promise.all([
         fetch(`/api/company/jobs?filter=${jobFilter}`),
         fetch("/api/company/jobs/available"),
         fetch("/api/company/inspectors"),
+        fetch("/api/company/quotes"),
       ]);
+      if (quotesRes.ok) {
+        const data = await quotesRes.json();
+        setQuoteCount((data.requests as { myQuote: unknown }[]).filter((r) => !r.myQuote).length);
+      }
       if (jobsRes.ok) {
         const data = await jobsRes.json();
         setStats(data.stats);
@@ -259,6 +266,7 @@ export default function CompanyPortal() {
         <nav className="mt-6 space-y-1 text-sm">
           <SideLink active={tab === "all"} onClick={() => pickTab("all")}>Dashboard</SideLink>
           <SideLink active={tab === "available"} onClick={() => pickTab("available")} badge={pool.length}>Live Jobs</SideLink>
+          <SideLink active={tab === "quotes"} onClick={() => pickTab("quotes")} badge={quoteCount}>Quote Requests</SideLink>
           <SideLink active={tab === "open"} onClick={() => pickTab("open")} badge={stats.open}>Jobs Assigned to Inspectors</SideLink>
           <SideLink active={tab === "completed"} onClick={() => pickTab("completed")} badge={stats.completed}>Completed</SideLink>
           <SideLink active={tab === "inspectors"} onClick={() => pickTab("inspectors")} badge={inspectors.length}>My Inspectors</SideLink>
@@ -279,7 +287,7 @@ export default function CompanyPortal() {
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-neutral-200 bg-white px-4 py-3 sm:px-6">
           <button className="md:hidden" onClick={() => setSidebarOpen(true)} aria-label="Menu">☰</button>
           <h1 className="text-base font-semibold text-neutral-900 sm:text-lg">
-            {tab === "available" ? "Live Jobs" : tab === "inspectors" ? "My Inspectors" : tab === "payments" ? "Payments" : tab === "open" ? "Jobs Assigned to Inspectors" : tab === "completed" ? "Completed Jobs" : "Dashboard"}
+            {tab === "available" ? "Live Jobs" : tab === "quotes" ? "Quote Requests" : tab === "inspectors" ? "My Inspectors" : tab === "payments" ? "Payments" : tab === "open" ? "Jobs Assigned to Inspectors" : tab === "completed" ? "Completed Jobs" : "Dashboard"}
           </h1>
         </header>
 
@@ -290,7 +298,9 @@ export default function CompanyPortal() {
           {company && (company.payoutGaps?.length ?? 0) > 0 && (
             <PayoutDetailsCard company={company} onSaved={(c) => setCompany(c)} />
           )}
-          {tab === "available" ? (
+          {tab === "quotes" ? (
+            <CompanyQuotesPanel onCount={setQuoteCount} />
+          ) : tab === "available" ? (
             <LiveJobsPanel jobs={pool} loading={loading} onAccept={acceptJob} onRefresh={() => void loadAll(tab)} />
           ) : tab === "inspectors" ? (
             <InspectorsPanel inspectors={inspectors} onChanged={() => void loadAll(tab)} />

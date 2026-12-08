@@ -257,13 +257,14 @@ model InspectionCompany {
   verifiedByEmail String?
   verifiedByRole  String?
 
-  inspectors   Inspector[]
-  jobs         InspectionJob[]       @relation("CompanyJobs")
-  documents    CompanyDocument[]
-  activity     CompanyActivity[]
-  agreements   CommissionAgreement[]
-  careBids     CareBid[]
-  careAssigned CareRequest[]         @relation("CareAssignedPartner")
+  inspectors       Inspector[]
+  jobs             InspectionJob[]       @relation("CompanyJobs")
+  documents        CompanyDocument[]
+  activity         CompanyActivity[]
+  agreements       CommissionAgreement[]
+  careBids         CareBid[]
+  careAssigned     CareRequest[]         @relation("CareAssignedPartner")
+  inspectionQuotes InspectionQuote[]
 
   @@index([approvalStatus])
   @@index([accountManagerId])
@@ -468,6 +469,15 @@ model InspectionJob {
   // Commercial
   fee      Int?
   currency String @default("AED")
+
+  // Pricing mode: "fixed" (platform price, first company to accept wins) or
+  // "quotes" (status "quoting": partner companies send quotes, the customer picks one and pays).
+  pricingMode     String            @default("fixed")
+  quotesCloseAt   DateTime?
+  pendingQuoteId  String? // quote the customer chose and is paying for
+  pendingSince    DateTime?
+  acceptedQuoteId String?
+  quotes          InspectionQuote[]
 
   // Online payment (provider-ready Stripe; auto-paid when no keys configured)
   paymentStatus   String    @default("pending") // pending | paid | waived
@@ -891,4 +901,23 @@ model RateLimit {
   resetAt DateTime
 
   @@index([resetAt])
+}
+
+/// A partner company's quote on an inspection request (pricingMode "quotes").
+model InspectionQuote {
+  id          String            @id @default(cuid())
+  jobId       String
+  job         InspectionJob     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  companyId   String
+  company     InspectionCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  priceFils   Int // total incl. 5% VAT
+  arriveAt    DateTime // when the inspector can be at the car
+  checkPoints Int // e.g. 200 / 300 / 600 point inspection
+  note        String?
+  status      String            @default("active") // active | withdrawn | accepted | rejected
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([jobId, companyId])
+  @@index([companyId, status])
 }

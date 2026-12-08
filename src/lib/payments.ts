@@ -34,7 +34,7 @@ export async function createCheckoutSession(
     customerEmail: string | null;
   },
   /** Overrides for non-inspection payments (e.g. Care towing). */
-  opts?: { productName?: string; successUrl?: string; cancelUrl?: string; metadata?: Record<string, string> },
+  opts?: { productName?: string; successUrl?: string; cancelUrl?: string; metadata?: Record<string, string>; expiresInMinutes?: number },
 ): Promise<{ url: string; sessionId: string } | null> {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) return null;
@@ -53,6 +53,8 @@ export async function createCheckoutSession(
     cancel_url: opts?.cancelUrl ?? `${base}/inspection/book?cancelled=1&job=${encodeURIComponent(job.jobCode)}`,
   });
   if (job.customerEmail) params.set("customer_email", job.customerEmail);
+  // Stripe accepts 30 minutes to 24 hours.
+  if (opts?.expiresInMinutes) params.set("expires_at", String(Math.floor(Date.now() / 1000) + Math.max(30, opts.expiresInMinutes) * 60 + 60));
   for (const [k, v] of Object.entries(opts?.metadata ?? { jobId: job.id, jobCode: job.jobCode })) params.set(`metadata[${k}]`, v);
 
   try {

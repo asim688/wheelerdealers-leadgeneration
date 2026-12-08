@@ -47,11 +47,13 @@ export async function POST(req: NextRequest) {
   const job = await prisma.inspectionJob.findUnique({
     where: { id: jobId },
     select: {
-      id: true, jobCode: true, fee: true, currency: true, paymentStatus: true, paymentRef: true,
+      id: true, jobCode: true, fee: true, currency: true, paymentStatus: true, paymentRef: true, pricingMode: true,
       customerName: true, customerEmail: true, customerMobile: true, address: true, city: true, emirate: true, make: true, model: true, year: true,
     },
   });
   if (!job || job.fee == null) return NextResponse.json({ received: true });
+  // Quote bookings: only the customer's current checkout may be captured (the amount follows the chosen quote).
+  if (job.pricingMode === "quotes" && job.paymentRef !== orderId) return NextResponse.json({ received: true, stale: true });
   if (job.paymentStatus === "paid") return NextResponse.json({ received: true, already: true });
 
   const status = await settleTamaraOrder(orderId, { ...job, fee: job.fee });

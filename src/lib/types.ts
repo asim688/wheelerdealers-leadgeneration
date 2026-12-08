@@ -490,6 +490,8 @@ export interface InspectionBookingInput {
   fuelType?: string;
   /** Any extra free-text remarks the customer shared during booking. */
   notes?: string;
+  /** "quotes" = ask partner companies for quotes instead of the fixed price. */
+  pricingMode?: "fixed" | "quotes";
   // Step 3 — Location
   address: string;
   city?: string;
@@ -512,6 +514,8 @@ export interface InspectionBookingResult {
   scheduledSlot: string | null;
   /** Our payment page (card via Stripe, or Tamara instalments) when online payment is enabled. */
   payUrl?: string | null;
+  /** "Get quotes" bookings: where the customer compares the partner quotes. */
+  quotesUrl?: string | null;
 }
 
 /** The signed-in inspector's public profile. */
@@ -670,6 +674,9 @@ export interface AdminInspectionJob {
   commission?: number | null;
   reportToken?: string | null;
   expiresAt?: string | null;
+  /** "quotes" = customer asked partner companies for quotes. */
+  pricingMode?: string;
+  quotesCount?: number;
   createdAt: string;
 }
 

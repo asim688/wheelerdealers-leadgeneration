@@ -17,6 +17,7 @@ interface PayInfo {
     scheduledAt: string | null;
     scheduledSlot: string | null;
     email: string;
+    quotesUrl?: string | null;
   };
   methods: { card: boolean; tamara: boolean; tamaraInstalments: number[] };
 }
@@ -156,6 +157,11 @@ export default function InspectionPayPage({ jobId }: { jobId: string }) {
               <p className="mt-3 text-center text-xs text-neutral-400">
                 You will be taken to a secure {method === "tamara" ? "Tamara" : "payment"} page. The Wheeler Dealers never sees your card details.
               </p>
+              {info.job.quotesUrl && (
+                <p className="mt-4 text-center text-xs">
+                  <Link href={info.job.quotesUrl} className="font-medium text-neutral-600 underline">← Back to quotes</Link>
+                </p>
+              )}
               <p className="mt-4 text-center text-xs text-neutral-400">
                 Booked for <span className="font-medium text-neutral-600">{info.job.email}</span> · <Link href="/account" className="underline">My Bookings</Link>
               </p>

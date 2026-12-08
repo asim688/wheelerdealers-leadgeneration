@@ -211,6 +211,12 @@ export async function releasePaidJob(
   paymentRef?: string,
   provider: "stripe" | "tamara" = "stripe",
 ): Promise<boolean> {
+  // "Get quotes" bookings go straight to the company whose quote the customer paid for.
+  const mode = await prisma.inspectionJob.findUnique({ where: { id: jobId }, select: { pricingMode: true } });
+  if (mode?.pricingMode === "quotes") {
+    const { awardPaidQuote } = await import("@/lib/inspectionQuotes");
+    return awardPaidQuote(jobId, paymentRef, provider);
+  }
   const openHours = await getJobOpenHours();
   const updated = await prisma.inspectionJob.updateMany({
     where: { id: jobId, status: "payment_pending" },

@@ -11,6 +11,7 @@ const select = {
   id: true, jobCode: true, status: true, fee: true, currency: true, paymentStatus: true, paymentProvider: true,
   customerId: true, customerName: true, customerEmail: true, customerMobile: true,
   address: true, city: true, emirate: true, make: true, model: true, year: true, scheduledAt: true, scheduledSlot: true,
+  pricingMode: true, pendingQuoteId: true,
   customer: { select: { createdAt: true } },
 } as const;
 
@@ -46,6 +47,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       scheduledAt: job.scheduledAt?.toISOString() ?? null,
       scheduledSlot: job.scheduledSlot,
       email: job.customerEmail,
+      quotesUrl: job.pricingMode === "quotes" ? `/inspection/quotes/${job.id}` : null,
     },
     methods: {
       card: isStripeConfigured(),
@@ -66,6 +68,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (job.paymentStatus === "paid" || job.paymentStatus === "waived") return NextResponse.json({ error: "This booking is already paid.", paid: true }, { status: 409 });
   if (job.status !== "payment_pending") return NextResponse.json({ error: "This booking can no longer be paid online." }, { status: 409 });
   if (!job.fee || job.fee <= 0) return NextResponse.json({ error: "No amount is due for this booking." }, { status: 409 });
+  if (job.pricingMode === "quotes" && !job.pendingQuoteId) return NextResponse.json({ error: "Choose a quote first." }, { status: 409 });
 
   let body: { method?: string };
   try {
@@ -78,15 +81,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!isTamaraConfigured()) return NextResponse.json({ error: "Tamara is not available right now." }, { status: 503 });
     const session = await createTamaraCheckout({ ...job, fee: job.fee, customerCreatedAt: job.customer?.createdAt ?? null });
     if (!session) return NextResponse.json({ error: "Tamara could not start the payment. Please try again or pay by card." }, { status: 502 });
-    await prisma.inspectionJob.update({ where: { id: job.id }, data: { paymentProvider: "tamara", paymentRef: session.orderId } });
+    await prisma.inspectionJob.update({ where: { id: job.id }, data: { paymentProvider: "tamara", paymentRef: session.orderId, ...(job.pricingMode === "quotes" ? { pendingSince: new Date() } : {}) } });
     return NextResponse.json({ url: session.url });
   }
 
   if (body.method === "card") {
     if (!isStripeConfigured()) return NextResponse.json({ error: "Card payment is not available right now." }, { status: 503 });
-    const session = await createCheckoutSession({ id: job.id, jobCode: job.jobCode, fee: job.fee, currency: job.currency, customerEmail: job.customerEmail });
+    const session = await createCheckoutSession(
+      { id: job.id, jobCode: job.jobCode, fee: job.fee, currency: job.currency, customerEmail: job.customerEmail },
+      job.pricingMode === "quotes" ? { expiresInMinutes: 30 } : undefined,
+    );
     if (!session) return NextResponse.json({ error: "Card payment could not start. Please try again." }, { status: 502 });
-    await prisma.inspectionJob.update({ where: { id: job.id }, data: { paymentProvider: "stripe", paymentRef: session.sessionId } });
+    await prisma.inspectionJob.update({ where: { id: job.id }, data: { paymentProvider: "stripe", paymentRef: session.sessionId, ...(job.pricingMode === "quotes" ? { pendingSince: new Date() } : {}) } });
     return NextResponse.json({ url: session.url });
   }
 

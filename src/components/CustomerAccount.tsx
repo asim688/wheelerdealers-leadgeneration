@@ -31,12 +31,15 @@ interface Booking {
   invoiceAvailable?: boolean;
   canPay?: boolean;
   refund?: { status: string; refunded: number } | null;
+  quotesUrl?: string | null;
+  quotesCount?: number;
   createdAt: string;
 }
 
 /** Customer-friendly booking stage. */
 const STAGE: Record<string, { label: string; cls: string }> = {
   payment_pending: { label: "Awaiting payment", cls: "bg-amber-100 text-amber-800" },
+  quoting: { label: "Collecting quotes", cls: "bg-purple-100 text-purple-700" },
   available: { label: "Finding an inspector", cls: "bg-purple-100 text-purple-700" },
   open: { label: "Finding an inspector", cls: "bg-purple-100 text-purple-700" },
   accepted: { label: "Inspector assigned", cls: "bg-blue-100 text-blue-700" },
@@ -176,6 +179,11 @@ export default function CustomerAccount() {
                       {b.refund?.status === "refund_requested" && <span className="text-xs text-amber-700">Refund requested — we will process it shortly</span>}
                       {b.refund?.status === "refunded" && <span className="text-xs text-green-700">Refunded</span>}
                       {b.refund?.status === "partially_refunded" && <span className="text-xs text-green-700">Partly refunded (AED {b.refund.refunded.toFixed(2)})</span>}
+                      {b.quotesUrl && (
+                        <a href={b.quotesUrl} className="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">
+                          {b.status === "payment_pending" ? "Complete payment" : `View quotes${b.quotesCount ? ` (${b.quotesCount})` : ""}`}
+                        </a>
+                      )}
                       {b.canPay && (
                         <a href={`/inspection/pay/${b.id}`} className="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">
                           Pay now

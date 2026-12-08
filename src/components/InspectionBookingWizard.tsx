@@ -88,6 +88,7 @@ export default function InspectionBookingWizard({
   const [location, setLocation] = useState<Location>({ address: "", city: "", emirate: "" });
   const [notes, setNotes] = useState("");
   const [schedule, setSchedule] = useState<Schedule>({ date: "", slot: "" });
+  const [pricingMode, setPricingMode] = useState<"fixed" | "quotes">("fixed");
 
   const [decoding, setDecoding] = useState(false);
   const [decodeMsg, setDecodeMsg] = useState("");
@@ -199,11 +200,17 @@ export default function InspectionBookingWizard({
           lng: location.lng,
           date: schedule.date || undefined,
           slot: schedule.slot ? formatTimeLabel(parseTimeLabel(schedule.slot) ?? 0) : undefined,
+          pricingMode,
         }),
       });
       const data = await res.json();
       if (res.ok && data.ok) {
         const booking = data as InspectionBookingResult;
+        if (booking.quotesUrl) {
+          // "Get quotes": partner companies are notified; the customer compares quotes there.
+          window.location.href = booking.quotesUrl;
+          return;
+        }
         if (booking.payUrl) {
           // Online payment enabled — hand off to the hosted checkout page.
           window.location.href = booking.payUrl;
@@ -351,7 +358,7 @@ export default function InspectionBookingWizard({
                       fee={fee}
                     />
                   )}
-                  {step === 3 && <ConfirmStep />}
+                  {step === 3 && <ConfirmStep fee={fee} mode={pricingMode} onMode={setPricingMode} />}
                 </div>
 
                 {error && (
@@ -384,7 +391,7 @@ export default function InspectionBookingWizard({
                       disabled={submitting}
                       className="rounded-md bg-red-600 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {submitting ? "Booking…" : "Confirm Booking"}
+                      {submitting ? "Booking…" : pricingMode === "quotes" ? "Request Quotes" : "Confirm Booking"}
                     </button>
                   )}
                 </div>
@@ -638,15 +645,54 @@ function ReviewStep({
   );
 }
 
-function ConfirmStep() {
+function ConfirmStep({ fee, mode, onMode }: { fee: string; mode: "fixed" | "quotes"; onMode: (m: "fixed" | "quotes") => void }) {
   return (
-    <div className="rounded-xl bg-neutral-50 p-5 text-sm text-neutral-600">
-      <p className="font-medium text-neutral-800">Almost done!</p>
-      <p className="mt-1">
-        By confirming, you&apos;ll go to our secure payment page where you can pay by card or split
-        the fee into 2, 3 or 4 payments with Tamara. Once payment is confirmed you&apos;ll receive a Job ID and a
-        confirmation via SMS, email and WhatsApp.
-      </p>
+    <div className="space-y-4">
+      <PricingModeChoice fee={fee} mode={mode} onMode={onMode} />
+      <div className="rounded-xl bg-neutral-50 p-5 text-sm text-neutral-600">
+        <p className="font-medium text-neutral-800">Almost done!</p>
+        {mode === "quotes" ? (
+          <p className="mt-1">
+            We&apos;ll send your request to our approved inspection companies. They reply with their price (incl. VAT), when
+            they can be at your car and how many points they check. You compare, choose one and pay — by card or with Tamara.
+          </p>
+        ) : (
+          <p className="mt-1">
+            By confirming, you&apos;ll go to our secure payment page where you can pay by card or split
+            the fee into 2, 3 or 4 payments with Tamara. Once payment is confirmed you&apos;ll receive a Job ID and a
+            confirmation via SMS, email and WhatsApp.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** "Book now at the fixed price" vs "Get quotes from inspection companies". */
+export function PricingModeChoice({ fee, mode, onMode }: { fee: string; mode: "fixed" | "quotes"; onMode: (m: "fixed" | "quotes") => void }) {
+  const opt = (m: "fixed" | "quotes", title: string, text: string, badge: string) => (
+    <button
+      type="button"
+      onClick={() => onMode(m)}
+      aria-pressed={mode === m}
+      className={`flex w-full items-start gap-3 rounded-xl border-2 p-4 text-left transition-colors ${mode === m ? "border-red-600 bg-red-50/40" : "border-neutral-200 hover:border-neutral-300"}`}
+    >
+      <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${mode === m ? "border-red-600" : "border-neutral-300"}`}>
+        {mode === m && <span className="h-2.5 w-2.5 rounded-full bg-red-600" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-neutral-900">
+          {title}
+          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-neutral-600">{badge}</span>
+        </span>
+        <span className="mt-0.5 block text-xs text-neutral-500">{text}</span>
+      </span>
+    </button>
+  );
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {opt("fixed", `Book now — ${fee}`, "Fixed price incl. VAT. The first available partner takes your booking.", "Instant")}
+      {opt("quotes", "Get quotes", "Inspection companies send their price, arrival time and number of checks. You choose.", "Compare")}
     </div>
   );
 }

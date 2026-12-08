@@ -19,6 +19,7 @@ import { ensureJobPayment } from "@/lib/ledger";
 import { isTamaraConfigured } from "@/lib/tamara";
 import { bookingInstant, validateBookingTime } from "@/lib/bookingTime";
 import { emailInvoice } from "@/lib/invoice";
+import { QUOTE_WINDOW_MINUTES, notifyCompaniesQuoteRequest } from "@/lib/inspectionQuotes";
 
 // Prisma requires the Node.js runtime (not Edge).
 export const runtime = "nodejs";
@@ -117,13 +118,17 @@ export async function POST(req: NextRequest) {
     bookingEmail = email;
   }
 
+  const wantsQuotes = body.pricingMode === "quotes";
+
   try {
     const jobCode = await generateJobCode();
     const { customerPrice } = await getInspectionPricing();
     const job = await prisma.inspectionJob.create({
       data: {
         jobCode,
-        status: "payment_pending",
+        status: wantsQuotes ? "quoting" : "payment_pending",
+        pricingMode: wantsQuotes ? "quotes" : "fixed",
+        quotesCloseAt: wantsQuotes ? new Date(Date.now() + QUOTE_WINDOW_MINUTES * 60_000) : null,
         customerName: customerName!,
         customerMobile: bookingMobile,
         customerEmail: bookingEmail,
@@ -143,11 +148,28 @@ export async function POST(req: NextRequest) {
         lng: toNum(body.lng),
         scheduledAt,
         scheduledSlot,
-        fee: customerPrice,
+        fee: wantsQuotes ? null : customerPrice,
         currency: INSPECTION_CURRENCY,
         customerId: customerId ?? null,
       },
     });
+
+    // "Get quotes": no payment yet — partner companies are asked to quote.
+    if (wantsQuotes) {
+      await notifyCompaniesQuoteRequest(job).catch((e) => console.error("quotes: notify companies failed", e));
+      const quotesResult: InspectionBookingResult = {
+        ok: true,
+        jobId: job.id,
+        jobCode: job.jobCode,
+        fee: 0,
+        currency: job.currency,
+        scheduledAt: job.scheduledAt ? job.scheduledAt.toISOString() : null,
+        scheduledSlot: job.scheduledSlot,
+        payUrl: null,
+        quotesUrl: `/inspection/quotes/${job.id}`,
+      };
+      return NextResponse.json(quotesResult);
+    }
 
     // --- Payment: when any gateway is configured, send the customer to our payment
     // page (card via Stripe, or instalments via Tamara). Dev auto-approval otherwise.

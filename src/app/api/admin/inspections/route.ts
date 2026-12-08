@@ -6,6 +6,7 @@ import type { Prisma } from "@prisma/client";
 export const runtime = "nodejs";
 
 const STATUSES = [
+  "quoting", // "Get quotes" request waiting for the customer to choose a quote
   "payment_pending",
   "available",
   "accepted",
@@ -95,6 +96,7 @@ export async function GET(req: NextRequest) {
         },
         acceptedByCompany: { select: { id: true, name: true, accountManager: { select: { id: true, name: true } } } },
         report: { select: { verifiedAt: true, verifiedByName: true, returnedAt: true, returnNote: true, sentAt: true } },
+        _count: { select: { quotes: { where: { status: { not: "withdrawn" } } } } },
       },
     }),
     prisma.inspectionJob.groupBy({ by: ["status"], _count: { _all: true } }),
@@ -173,6 +175,8 @@ export async function GET(req: NextRequest) {
     partnerPayout: j.partnerPayout,
     commission: j.fee != null && j.partnerPayout != null ? j.fee - j.partnerPayout : null,
     reportToken: j.status === "completed" ? j.reportToken : null,
+    pricingMode: j.pricingMode,
+    quotesCount: j._count.quotes,
     expiresAt: j.expiresAt ? j.expiresAt.toISOString() : null,
     createdAt: j.createdAt.toISOString(),
   }));

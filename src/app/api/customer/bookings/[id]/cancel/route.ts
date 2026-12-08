@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   });
   if (!job) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
 
-  if (!["payment_pending", "available"].includes(job.status)) {
+  if (!["payment_pending", "available", "quoting"].includes(job.status)) {
     const msg =
       job.status === "cancelled"
         ? "This booking is already cancelled."
@@ -31,13 +31,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   // Status guard: if a company accepts at the same moment, exactly one of the two wins.
   const moved = await prisma.inspectionJob.updateMany({
-    where: { id, customerId, status: { in: ["payment_pending", "available"] } },
-    data: { status: "cancelled", expiresAt: null },
+    where: { id, customerId, status: { in: ["payment_pending", "available", "quoting"] } },
+    data: { status: "cancelled", expiresAt: null, pendingQuoteId: null },
   });
   if (moved.count === 0) {
     return NextResponse.json({ error: "A company just accepted this booking, so it can no longer be cancelled here. Please contact Wheeler Dealers." }, { status: 409 });
   }
 
+  await prisma.inspectionQuote.updateMany({ where: { jobId: id, status: "active" }, data: { status: "rejected" } });
   const payment = await prisma.jobPayment.findUnique({ where: { jobId: id } });
   if (!payment) return NextResponse.json({ ok: true, refund: false });
 

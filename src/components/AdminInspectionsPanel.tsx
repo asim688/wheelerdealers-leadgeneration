@@ -15,6 +15,7 @@ import ReportReview from "./ReportReview";
 
 export const STATUS_TABS: Array<{ key: string; label: string }> = [
   { key: "", label: "All" },
+  { key: "quoting", label: "Collecting Quotes" },
   { key: "payment_pending", label: "Payment Pending" },
   { key: "available", label: "Available" },
   { key: "accepted", label: "Accepted" },
@@ -25,6 +26,7 @@ export const STATUS_TABS: Array<{ key: string; label: string }> = [
 ];
 
 const STATUS_STYLES: Record<string, string> = {
+  quoting: "bg-purple-100 text-purple-700",
   payment_pending: "bg-neutral-100 text-neutral-500",
   available: "bg-purple-100 text-purple-700",
   open: "bg-neutral-100 text-neutral-600",
@@ -354,8 +356,11 @@ function JobRow({
       </td>
       <td className="px-4 py-3">
         <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_STYLES[job.status] || "bg-neutral-100"}`}>
-          {job.status === "report_submitted" ? "awaiting verification" : job.status.replace(/_/g, " ")}
+          {job.status === "report_submitted" ? "awaiting verification" : job.status === "quoting" ? "collecting quotes" : job.status.replace(/_/g, " ")}
         </span>
+        {job.pricingMode === "quotes" && (
+          <p className="mt-1 text-[11px] font-semibold text-purple-600">Quotes · {job.quotesCount ?? 0} received</p>
+        )}
         {isExpired && (
           <p className="mt-1 text-[11px] font-semibold text-amber-600">expired — not visible to companies</p>
         )}
