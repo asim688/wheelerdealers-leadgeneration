@@ -30,9 +30,9 @@ export const metadata: Metadata = {
 export default async function InspectionBookPage({
   searchParams,
 }: {
-  searchParams: Promise<{ mode?: string; paid?: string; cancelled?: string; job?: string; session_id?: string; provider?: string; orderId?: string }>;
+  searchParams: Promise<{ mode?: string; type?: string; paid?: string; cancelled?: string; job?: string; session_id?: string; provider?: string; orderId?: string }>;
 }) {
-  const { mode, paid, cancelled, job, session_id, provider, orderId } = await searchParams;
+  const { mode, type, paid, cancelled, job, session_id, provider, orderId } = await searchParams;
 
   // Back from Stripe Checkout: show a payment result screen instead of a
   // fresh booking. Status is read from the DB (webhook-driven), not the URL.
@@ -75,7 +75,7 @@ export default async function InspectionBookPage({
     }
   }
 
-  return <InspectionBooking initialMode={mode === "form" ? "form" : "chat"} />;
+  return <InspectionBooking initialMode={mode === "form" ? "form" : "chat"} initialType={type} />;
 }
 
 function PaymentResult({ paid, jobId, jobCode, email, provider }: { paid: boolean; jobId: string; jobCode: string; email: string; provider?: string }) {

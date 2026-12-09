@@ -295,9 +295,9 @@ export default function LandingClient() {
         <InspectionBookingChat
           key={sessionKey}
           onClose={() => setChatOpen(false)}
-          onFallback={() => {
-            // AI unavailable or user prefers the form — use the full wizard page.
-            window.location.href = "/inspection/book?mode=form";
+          onFallback={(pm) => {
+            // AI unavailable or user prefers the form — use the full wizard page (keeping the booking type).
+            window.location.href = `/inspection/book?mode=form${pm ? `&type=${pm === "quotes" ? "quotes" : "instant"}` : ""}`;
           }}
         />
       )}

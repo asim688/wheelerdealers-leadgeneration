@@ -8,7 +8,7 @@ import CustomerOtpModal from "./CustomerOtpModal";
 import CustomerEmailVerifyModal from "./CustomerEmailVerifyModal";
 import BookingModeSwitch from "./BookingModeSwitch";
 import { useInspectionFee } from "./useInspectionFee";
-import { PricingModeChoice } from "./InspectionBookingWizard";
+import { BookingTypeBadge, BookingTypeChooser, BookingTypeSidebar, type PricingMode } from "./InspectionBookingType";
 import type { ChatMessage, InspectionBookingResult, SelectedLocation } from "@/lib/types";
 
 /**
@@ -59,8 +59,14 @@ const GREETING =
 export default function InspectionBookingChat({
   onFallback,
   onClose,
+  pricingMode: initialPricingMode,
+  onChangeType,
 }: {
-  onFallback: () => void;
+  /** Switch to the form (passes the chosen booking type along). */
+  onFallback: (pricingMode?: PricingMode) => void;
+  /** Booking type chosen beforehand; when missing the modal asks first. */
+  pricingMode?: PricingMode;
+  onChangeType?: () => void;
   /** When provided the flow renders as an in-page modal popup with a ✕ button. */
   onClose?: () => void;
 }) {
@@ -78,7 +84,11 @@ export default function InspectionBookingChat({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<InspectionBookingResult | null>(null);
-  const [pricingMode, setPricingMode] = useState<"fixed" | "quotes">("fixed");
+  const [pricingMode, setPricingMode] = useState<PricingMode | null>(initialPricingMode ?? null);
+  useEffect(() => {
+    if (initialPricingMode) setPricingMode(initialPricingMode);
+  }, [initialPricingMode]);
+  const goForm = () => onFallback(pricingMode ?? undefined);
   /** Customer OTP login modal (shown when the booking API requires login). */
   const [showOtp, setShowOtp] = useState(false);
   const [verifyEmail, setVerifyEmail] = useState<string | null>(null);
@@ -119,7 +129,7 @@ export default function InspectionBookingChat({
 
       if (data.aiUnavailable) {
         // Hard failure — hand over to the manual form.
-        onFallback();
+        goForm();
         return;
       }
 
@@ -303,7 +313,7 @@ export default function InspectionBookingChat({
           lng: sharedLocation?.lng,
           date: booking.date || undefined,
           slot: booking.slot || undefined,
-          pricingMode,
+          pricingMode: pricingMode ?? "fixed",
         }),
       });
       const data = await res.json();
@@ -362,8 +372,7 @@ export default function InspectionBookingChat({
           submitting={submitting}
           error={error}
           onConfirm={confirmBooking}
-          mode={pricingMode}
-          onMode={setPricingMode}
+          mode={pricingMode ?? "fixed"}
         />
       )}
 
@@ -397,7 +406,7 @@ export default function InspectionBookingChat({
             </p>
             <button
               type="button"
-              onClick={onFallback}
+              onClick={goForm}
               className="shrink-0 text-xs font-semibold text-amber-900 underline underline-offset-2"
             >
               Fill a form
@@ -468,7 +477,7 @@ export default function InspectionBookingChat({
         </form>
         <button
           type="button"
-          onClick={onFallback}
+          onClick={goForm}
           className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-neutral-400 bg-white px-4 py-3 text-sm font-bold text-neutral-900 transition-colors hover:border-red-600 hover:bg-red-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-red-300"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -527,8 +536,22 @@ export default function InspectionBookingChat({
             </button>
           </div>
 
-          {transcript}
-          {inputBar}
+          {pricingMode ? (
+            <>
+              <div className="border-b border-neutral-100 px-4 py-2">
+                <BookingTypeBadge fee={fee} mode={pricingMode} onChange={() => setPricingMode((m) => (m === "quotes" ? "fixed" : "quotes"))} />
+              </div>
+              {transcript}
+              {inputBar}
+            </>
+          ) : (
+            <div className="flex-1 overflow-y-auto p-4">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-red-600">Step 1 of 2</p>
+              <p className="mt-1 text-base font-bold text-neutral-900">How would you like to book?</p>
+              <p className="mb-4 text-sm text-neutral-500">Next you can chat with our AI assistant or fill a short form.</p>
+              <BookingTypeChooser fee={fee} onPick={setPricingMode} compact />
+            </div>
+          )}
         </div>
       </div>
     );
@@ -559,10 +582,15 @@ export default function InspectionBookingChat({
           <div className="border-b border-neutral-100 px-5 py-4">
             <h1 className="text-lg font-bold text-neutral-900">Book Your Inspection</h1>
             <p className="mt-0.5 text-sm text-neutral-500">
-              Choose one below. You pay securely online at the end.
+              Step 2 of 2 — chat with our AI assistant or fill a short form.
             </p>
+            {pricingMode && (
+              <div className="mt-3">
+                <BookingTypeBadge fee={fee} mode={pricingMode} onChange={onChangeType} />
+              </div>
+            )}
             <div className="mt-3">
-              <BookingModeSwitch mode="chat" onChange={() => onFallback()} />
+              <BookingModeSwitch mode="chat" onChange={() => goForm()} />
             </div>
           </div>
 
@@ -570,36 +598,8 @@ export default function InspectionBookingChat({
           {inputBar}
         </div>
 
-        {/* Sidebar (matches the form wizard) */}
-        <aside className="hidden h-fit rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm lg:block">
-          <h2 className="text-sm font-semibold text-neutral-900">Why Book With Us?</h2>
-          <ul className="mt-4 space-y-3 text-sm text-neutral-600">
-            {[
-              "Expert Inspectors",
-              "300+ Inspection Points",
-              "Advanced Equipment",
-              "Digital Report in 24 Hrs",
-              "100% Confidential",
-            ].map((t) => (
-              <li key={t} className="flex items-center gap-2.5">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M20 6 9 17l-5-5" />
-                  </svg>
-                </span>
-                {t}
-              </li>
-            ))}
-          </ul>
-          <div className="mt-6 rounded-xl bg-neutral-50 p-4 text-center">
-            <p className="text-xs font-medium text-neutral-500">Inspection fee</p>
-            <p className="mt-1 text-2xl font-bold text-neutral-900">{fee}</p>
-          </div>
-          <div className="mt-4 rounded-xl bg-red-50 p-4 text-xs leading-relaxed text-red-900">
-            🔒 Secure online payment. Your booking goes live to our inspection partners
-            only after payment is confirmed.
-          </div>
-        </aside>
+        {/* Sidebar: what "Instant Booking" and "Get Quotes" mean */}
+        <BookingTypeSidebar fee={fee} mode={pricingMode ?? "fixed"} onChange={onChangeType} />
       </main>
     </div>
   );
@@ -614,15 +614,13 @@ function LockedSummary({
   error,
   onConfirm,
   mode,
-  onMode,
 }: {
   booking: BookingDetails;
   fee: string;
   submitting: boolean;
   error: string;
   onConfirm: () => void;
-  mode: "fixed" | "quotes";
-  onMode: (m: "fixed" | "quotes") => void;
+  mode: PricingMode;
 }) {
   const car = [booking.year || "", booking.make, booking.model].filter(Boolean).join(" ") || "—";
   const place = [booking.address, booking.city, booking.emirate].filter(Boolean).join(", ") || "—";
@@ -654,10 +652,6 @@ function LockedSummary({
         {booking.notes && <Row label="Notes" value={booking.notes} />}
         <Row label="Inspection fee" value={mode === "quotes" ? "From partner quotes" : fee} />
       </dl>
-
-      <div className="mt-4">
-        <PricingModeChoice fee={fee} mode={mode} onMode={onMode} />
-      </div>
 
       {error && (
         <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
